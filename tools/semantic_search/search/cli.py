@@ -129,11 +129,26 @@ def validate_args(args: argparse.Namespace) -> int | None:
     return None
 
 
+def load_manifest_readonly(cache_dir: Path) -> dict:
+    """Read an existing index manifest without creating cache directories."""
+    manifest_path = Path(cache_dir) / "manifest.json"
+    if not manifest_path.is_file():
+        return {}
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return data if isinstance(data, dict) else {}
+
+
+def needs_update_from_manifest(manifest: dict, file_path: str, current_mtime: float) -> bool:
+    record = manifest.get(file_path)
+    if not record:
+        return True
+    return record.get("mtime") != current_mtime
+
+
 def dry_run_plan(target_files: Sequence[str], cache_dir: Path) -> dict:
     """Report which files would need embedding/cache updates without writing."""
-    from .index import ForwardIndex
-
-    index = ForwardIndex(cache_dir)
+    manifest = load_manifest_readonly(cache_dir)
     would_update: List[str] = []
     up_to_date: List[str] = []
     missing: List[str] = []
@@ -144,7 +159,7 @@ def dry_run_plan(target_files: Sequence[str], cache_dir: Path) -> dict:
             missing.append(file_path)
             continue
         mtime = path.stat().st_mtime
-        if index.needs_update(file_path, mtime):
+        if needs_update_from_manifest(manifest, file_path, mtime):
             would_update.append(file_path)
         else:
             up_to_date.append(file_path)
@@ -305,13 +320,7 @@ def main(argv: List[str] | None = None) -> int:
         )
 
     if args.dry_run:
-        try:
-            plan = dry_run_plan(target_files, Path(args.cache_dir))
-        except ImportError as exc:
-            return fail(
-                f"dry-run needs the semantic-search dependencies: {exc}",
-                "Install tools/requirements.txt (and numpy/tqdm) in the active environment.",
-            )
+        plan = dry_run_plan(target_files, Path(args.cache_dir))
         print(json.dumps(plan, indent=2, ensure_ascii=False))
         return 0
 
