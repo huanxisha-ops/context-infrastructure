@@ -152,11 +152,15 @@ def dry_run_plan(target_files: Sequence[str], cache_dir: Path) -> dict:
     would_update: List[str] = []
     up_to_date: List[str] = []
     missing: List[str] = []
+    skipped_non_files: List[str] = []
 
     for file_path in target_files:
         path = Path(file_path)
         if not path.exists():
             missing.append(file_path)
+            continue
+        if not path.is_file():
+            skipped_non_files.append(file_path)
             continue
         mtime = path.stat().st_mtime
         if needs_update_from_manifest(manifest, file_path, mtime):
@@ -173,6 +177,8 @@ def dry_run_plan(target_files: Sequence[str], cache_dir: Path) -> dict:
         "up_to_date_count": len(up_to_date),
         "missing_count": len(missing),
         "missing": missing,
+        "skipped_non_files_count": len(skipped_non_files),
+        "skipped_non_files": skipped_non_files,
     }
 
 
@@ -194,7 +200,7 @@ def extract_features_parallel(
     def process_file(file_path: str):
         try:
             path = Path(file_path)
-            if not path.exists():
+            if not path.is_file():
                 return []
 
             mtime = path.stat().st_mtime
