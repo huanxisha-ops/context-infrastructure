@@ -8,4 +8,4 @@ sys.path.append(os.path.dirname(__file__))
 from search.cli import main
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
